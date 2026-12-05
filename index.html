@@ -191,6 +191,17 @@ input.gtrack::-moz-range-thumb{width:18px;height:18px;border-radius:50%;backgrou
 .recdot{position:absolute;top:10px;right:12px;background:#000a;color:#fff;border-radius:99px;padding:2px 12px 2px 10px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}
 .recdot i{width:10px;height:10px;border-radius:50%;background:#ff3b30;animation:tw 1s infinite}
 @media(max-width:600px){.shoot{flex:1 1 100%}.awning{height:40px}.slots.two{max-width:none}.view{border-width:7px;border-radius:22px}}
+/* mobile: the camera floats in a corner while you scroll down to the settings */
+@media(max-width:820px){
+.view.float{position:fixed;z-index:30;top:max(10px,env(safe-area-inset-top));right:10px;width:min(46vw,250px);border-width:5px;border-radius:16px;box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 70%,#000),0 12px 30px #0006;cursor:pointer;animation:floatIn .25s ease-out;touch-action:none}
+.view.float.left{right:auto;left:10px}
+.view.float .blocked,.view.float .recdot{display:none}
+.view.float .count{font-size:64px}
+.view.float .shotno{font-size:11px;top:4px;left:5px;padding:0 7px}
+.view.float::after{content:"Drag to move \B7 tap to go back";position:absolute;left:0;right:0;bottom:0;padding:2px 0;font-size:10px;font-weight:600;text-align:center;color:#fff;background:#0007}
+}
+@keyframes floatIn{from{opacity:0;transform:scale(.85)}}
+@media(prefers-reduced-motion:reduce){.view.float{animation:none}}
 @media(prefers-reduced-motion:reduce){.spk,.strip.new,.flash.go{animation:none}}
 .fsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
 .fsb{flex-direction:column;justify-content:flex-start;min-height:0;padding:6px 4px;border-radius:16px;gap:3px;font-size:12.5px;font-weight:500;line-height:1.15;border:3px solid transparent;background:var(--chip);text-align:center}
@@ -336,7 +347,7 @@ input.gtrack::-moz-range-thumb{width:18px;height:18px;border-radius:50%;backgrou
     </aside>
       <section class="cam">
         <h2 class="colhead">Camera</h2>
-        <div class="view" id="view">
+        <div class="viewspot" id="viewSpot"><div class="view" id="view">
           <video id="vid" playsinline muted autoplay></video>
           <canvas id="live" aria-label="Live preview with your look applied"></canvas>
           <div class="blocked" id="blocked">
@@ -351,7 +362,7 @@ input.gtrack::-moz-range-thumb{width:18px;height:18px;border-radius:50%;backgrou
           <div class="recdot" id="recDot" hidden><i></i>REC timelapse</div>
           <div class="count" id="count"></div>
           <div class="flash" id="flash"></div>
-        </div>
+        </div></div>
         <div class="slots" id="slots"></div>
         <div class="row">
           <button class="shoot" id="shoot">Start</button>
@@ -1494,6 +1505,17 @@ function loop(t){requestAnimationFrame(loop);
   lx.drawImage(process(src,MASKED.has(st.collage)?liveMask:null,0,FACE.liveFaces(src)),0,0);
   if(MASKED.has(st.collage)&&seg&&!segLive){segLive=true;segment(src).then(m=>{liveMask=m;segLive=false})}}
 requestAnimationFrame(loop);
+/* mobile: float the camera while the settings are being scrolled */
+{const spot=$('viewSpot'),v=$('view'),mob=matchMedia('(max-width:820px)');let out=false,drag=null,moved=false;
+ const place=()=>{const f=mob.matches&&out;if(f&&!v.classList.contains('float'))spot.style.height=spot.offsetHeight+'px';
+   if(!f){spot.style.height='';v.style.top='';v.classList.remove('left')}v.classList.toggle('float',f)};
+ new IntersectionObserver(([e])=>{out=!e.isIntersecting&&e.boundingClientRect.top<0;place()},{threshold:.15}).observe(spot);
+ mob.addEventListener('change',place);
+ v.addEventListener('pointerdown',e=>{if(!v.classList.contains('float'))return;const r=v.getBoundingClientRect();drag={dy:e.clientY-r.top,x0:e.clientX,y0:e.clientY};moved=false;v.setPointerCapture(e.pointerId)});
+ v.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>8)moved=true;if(!moved)return;
+   const r=v.getBoundingClientRect(),y=Math.max(6,Math.min(innerHeight-r.height-6,e.clientY-drag.dy));v.style.top=y+'px';v.classList.toggle('left',e.clientX<innerWidth/2)});
+ v.addEventListener('pointerup',()=>{if(!drag)return;drag=null;if(!moved)spot.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'})});
+ v.addEventListener('pointercancel',()=>{drag=null})}
 function showSel(){
   if(st.cam)return;const f=frames[st.sel];
   $('blocked').classList.toggle('mini',frames.some(Boolean));
@@ -1741,6 +1763,19 @@ async function saveBlob(blob,name){
   if(!window.claude){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return 'Saved.'}
   return 'Right-click or long-press the preview to save it.';
 }
+/* phones/tablets: hand the file to the share sheet so it can go straight to Photos / Gallery */
+const MOB=matchMedia('(pointer:coarse)').matches&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent+(navigator.maxTouchPoints>1?' iPad':''));
+const canShareFiles=fs=>{try{return MOB&&!!navigator.canShare&&navigator.canShare({files:fs})}catch(e){return false}};
+async function shareFiles(fs){
+  const go=async()=>{try{await navigator.share({files:fs});return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)?'Done. If you picked “Save Image” or “Save Video”, it\u2019s in your Photos.':'Done. If you picked Photos or Gallery, it\u2019s saved there.'}
+    catch(e){if(e&&e.name==='AbortError')return 'Cancelled.';throw e}};
+  try{return await go()}catch(e){
+    if(e&&e.name==='NotAllowedError'){ // the tap expired while the file was being made: ask for one more tap
+      return new Promise(res=>{const m=$('dlMsg'),b=document.createElement('button');b.className='hot small';b.textContent='Tap to save to Photos';m.textContent='';m.appendChild(b);
+        b.addEventListener('click',async()=>{b.disabled=true;try{res(await go())}catch(err){res(await fallbackSave(fs))}},{once:true})})}
+    return fallbackSave(fs)}}
+async function fallbackSave(fs){let r='';for(const f of fs)r=await saveBlob(f,f.name);return r}
+async function saveMedia(blob,name){const f=new File([blob],name,{type:blob.type||'image/png'});return canShareFiles([f])?shareFiles([f]):saveBlob(blob,name)}
 const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
 const loadImg=src=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=src});
 /* minimal zip (stored) for several strips at once */
@@ -1814,11 +1849,11 @@ function renderDl(){
   $('kindVid').hidden=!TL.blob;if(dlS.kind==='video'&&!TL.blob)dlS.kind='strip';
   for(const b of $('kinds').children)b.setAttribute('aria-pressed',b.dataset.k===dlS.kind);
   $('pickWrap').hidden=dlS.kind==='video';$('vidOpts').hidden=dlS.kind!=='video';
-  if(dlS.kind==='video'){if($('vPrev').src!==TL.url)$('vPrev').src=TL.url;$('vPrev').play().catch(()=>{});$('momentOpts').hidden=true;$('dlGo').textContent=`Download video (.${TL.ext})`;$('dlMsg').textContent='';return}
+  if(dlS.kind==='video'){if($('vPrev').src!==TL.url)$('vPrev').src=TL.url;$('vPrev').play().catch(()=>{});$('momentOpts').hidden=true;$('dlGo').textContent=MOB?'Save video to Photos':`Download video (.${TL.ext})`;$('dlMsg').textContent='';return}
   $('dlPicks').innerHTML=dlList.map(s=>`<button class="pick" data-id="${s.id}" aria-pressed="${dlS.picks.has(s.id)}"><img src="${s.src}" alt=""><span>${esc(s.label)}</span></button>`).join('');
   $('momentOpts').hidden=dlS.kind!=='moment';
   $('mstyles').innerHTML=Object.entries(MSTYLES).map(([k,l])=>`<button class="chip" data-s="${k}" aria-pressed="${k===dlS.style}">${l}</button>`).join('');
-  const n=dlS.picks.size;$('dlGo').textContent=dlS.kind==='moment'?'Download moment':n>1?`Download ${n} strips (.zip)`:'Download strip';
+  const n=dlS.picks.size;$('dlGo').textContent=MOB?(dlS.kind==='moment'?'Save moment to Photos':n>1?`Save ${n} strips to Photos`:'Save strip to Photos'):dlS.kind==='moment'?'Download moment':n>1?`Download ${n} strips (.zip)`:'Download strip';
   $('dlMsg').textContent=dlS.kind==='moment'&&n>3?'A moment fits up to 3 strips; the first 3 are used.':'';
   if(dlS.kind==='moment')previewMoment();
 }
@@ -1836,13 +1871,15 @@ $('dlGo').addEventListener('click',async()=>{
   const chosen=dlList.filter(s=>dlS.picks.has(s.id));if(!chosen.length)return;
   $('dlGo').disabled=true;$('dlMsg').textContent='Getting it ready…';let res;
   try{
-    if(dlS.kind==='video'){res=await saveBlob(TL.blob,`photobooth-timelapse-${stamp()}.${TL.ext}`)}
-    else if(dlS.kind==='moment'){const c=await renderMoment();res=await saveBlob(await toBlob(c),`photobooth-moment-${stamp()}.png`)}
-    else if(chosen.length===1){const im=await loadImg(chosen[0].src),c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);res=await saveBlob(await toBlob(c),`photobooth-strip-${stamp()}.png`)}
+    if(dlS.kind==='video'){res=await saveMedia(TL.blob,`photobooth-timelapse-${stamp()}.${TL.ext}`)}
+    else if(dlS.kind==='moment'){const c=await renderMoment();res=await saveMedia(await toBlob(c),`photobooth-moment-${stamp()}.png`)}
+    else if(chosen.length===1){const im=await loadImg(chosen[0].src),c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);res=await saveMedia(await toBlob(c),`photobooth-strip-${stamp()}.png`)}
+    else if(MOB){const fs=[];for(const[i,s]of chosen.entries()){const im=await loadImg(s.src),c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);fs.push(new File([await toBlob(c)],`photobooth-strip-${stamp()}-${i+1}.png`,{type:'image/png'}))}
+      res=canShareFiles(fs)?await shareFiles(fs):await fallbackSave(fs)}
     else{const files=[];for(const[i,s]of chosen.entries()){const im=await loadImg(s.src),c=mk(im.naturalWidth,im.naturalHeight);c.getContext('2d').drawImage(im,0,0);files.push({name:`strip-${i+1}.png`,bytes:new Uint8Array(await(await toBlob(c)).arrayBuffer())})}
       res=await saveBlob(makeZip(files),`photobooth-strips-${stamp()}.zip`)}
   }catch(e){res='Something went wrong while preparing the file.'}
-  $('dlGo').disabled=false;$('dlMsg').textContent=res;
+  $('dlGo').disabled=false;if(typeof res==='string')$('dlMsg').textContent=res;
 });
 
 /* ---------- timelapse video ---------- */
