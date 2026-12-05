@@ -966,7 +966,7 @@ function drawFrame(x,w,h,F,idx,thumb){
 }
 function paintFrame(x,w,h,F,idx,thumb){
   const ink=thumb?'#3d332d':(st.ink==='accent'?TH().page.accent:st.ink),paper=thumb?'#fbf7f0':paperColor(),pl=hexLum(paper)>140;
-  const o={ink,paper,pink:pl?'#3d332d':'#fdf8f0',light:hexLum(ink)>150,cap:($('cap').value.trim()||'best day ever'),R:rng((st.fseed||1)*53+idx*11+F.id.length*7),idx};
+  const o={ink,paper,pink:pl?'#3d332d':'#fdf8f0',light:hexLum(ink)>150,cap:($('cap').value.trim()||'Kooja Booth'),R:rng((st.fseed||1)*53+idx*11+F.id.length*7),idx};
   x.save();x.scale(w/640,h/480);x.fillStyle=x.strokeStyle=ink;x.lineCap='round';x.lineJoin='round';
   if(!F.full){const k=(thumb?100:st.fsize)/100;x.translate(320,240);x.scale(k,k);x.translate(-320,-240)}
   if(!thumb&&!F.full&&!F.color){x.shadowColor=o.light?'rgba(0,0,0,.35)':'rgba(255,255,255,.35)';x.shadowBlur=4*w/640}
@@ -1485,7 +1485,7 @@ function openDl(keepKind){
   if(!frames.some(Boolean)&&!tray.length){msg('Take some photos first.');return}
   if(!keepKind&&dlS.kind==='video')dlS.kind='strip';
   dlList=strips();dlS.picks=new Set(['cur']);if(!frames.some(Boolean)){dlList=dlList.slice(1);dlS.picks=new Set([dlList[0].id])}
-  $('mTitle').value=$('mTitle').value||($('cap').value.trim()||'best day ever');
+  $('mTitle').value=$('mTitle').value||($('cap').value.trim()||'Kooja Booth');
   if(!$('mDate').value){const d=new Date(),p=n=>String(n).padStart(2,'0');$('mDate').value=`${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}`}
   renderDl();$('dl').hidden=false;$('dlX').focus();
 }
@@ -1584,7 +1584,7 @@ async function renderMoment(){
   const chosen=dlList.filter(s=>dlS.picks.has(s.id)).slice(0,3);if(!chosen.length)return null;
   const ims=(await Promise.all(chosen.map(s=>loadImg(s.src)))).filter(Boolean);if(!ims.length)return null;
   const W=1080,H=1920,c=mk(W,H),x=c.getContext('2d'),sty=dlS.style,t=TH();
-  const title=$('mTitle').value.trim()||'best day ever',sub=$('mSub').value.trim(),date=$('mDate').value.trim();
+  const title=$('mTitle').value.trim()||'Kooja Booth',sub=$('mSub').value.trim(),date=$('mDate').value.trim();
   let ink='#f6dcc8',ink2='rgba(246,220,200,.75)',scriptF='"Pinyon Script", "Dancing Script", cursive',serifF='"Cormorant Garamond", Georgia, serif';
   if(sty==='velvet'){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#6a0d18');g.addColorStop(1,'#2a0408');x.fillStyle=g;x.fillRect(0,0,W,H);x.fillStyle='rgba(255,255,255,.025)';for(let i=0;i<W;i+=8)x.fillRect(i,0,3,H)}
   else if(sty==='midnight'){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#141b3d');g.addColorStop(1,'#05060f');x.fillStyle=g;x.fillRect(0,0,W,H);const R=rng(9);for(let i=0;i<260;i++){x.globalAlpha=.2+R()*.7;x.fillStyle='#fff';x.beginPath();x.arc(R()*W,R()*H,R()*2+.4,0,6.283);x.fill()}x.globalAlpha=1;ink='#f5e6b8';ink2='rgba(245,230,184,.75)'}
